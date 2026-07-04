@@ -12,7 +12,7 @@ services:
       POSTGRES_DB: clinica_ia
       POSTGRES_INITDB_ARGS: "--auth-host=md5"
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - clinica_ia_data:/var/lib/postgresql/data
       - ./db/tabelas.sql:/docker-entrypoint-initdb.d/tabelas.sql
