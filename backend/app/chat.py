@@ -59,10 +59,11 @@ def criar_conversa_nova():
 
 def processar_avaliacao_sentimento(mensagem_id: int, texto_paciente: str):
     """
-    Roda a avaliacao de sentimento e salva no banco. Essa funcao roda em
-    segundo plano (background task), depois da resposta ja ter sido
-    devolvida pro paciente - assim a avaliacao interna nao atrasa o
-    atendimento nem aparece pra ele.
+    Roda a avaliacao de sentimento (heuristica local, sem chamada de API)
+    e salva no banco. Mantemos como background task mesmo sendo instantanea,
+    pra nao acoplar a logica de avaliacao ao tempo de resposta do endpoint
+    principal - se um dia trocarmos a heuristica por outra abordagem mais
+    pesada, o endpoint de chat nao precisa mudar nada.
     """
     sentimento = avaliar_sentimento(texto_paciente)
 
@@ -92,7 +93,8 @@ def conversar(dados: ChatRequest, background_tasks: BackgroundTasks):
     # salvar, que vai ser passada separada pro agente)
     historico = buscar_historico(conversa_id)[:-1]
 
-    # chama o agente de ia pra gerar a resposta
+    # chama o agente de ia pra gerar a resposta (unica chamada de LLM
+    # nesse fluxo, ja que o sentimento agora e calculado localmente)
     resposta_texto = responder_paciente(
         conversa_id=conversa_id,
         mensagem_paciente=dados.mensagem,

@@ -44,8 +44,7 @@ def criar_tool_agendamento(conversa_id: int):
 def montar_prompt_sistema():
     """
     Monta o prompt de sistema do agente, incluindo a base de conhecimento
-    da clinica lida direto do banco. Chamamos isso a cada mensagem porque
-    a base de conhecimento pode mudar (via CRUD de Conteudo) a qualquer momento.
+    da clinica lida direto do banco.
     """
     contexto = buscar_base_conhecimento()
     hoje = date.today().strftime("%Y-%m-%d")
@@ -78,8 +77,8 @@ verdade seria."""
 
 def montar_historico_mensagens(mensagens_anteriores):
     """
-    Converte o historico de mensagens salvas no banco (lista de dicts com
-    'remetente' e 'texto') para o formato de mensagens que o LangChain espera.
+    Converte o historico de mensagens salvas no banco para o formato
+    de mensagens que o LangChain espera.
     """
     historico = []
     for msg in mensagens_anteriores:
@@ -92,11 +91,7 @@ def montar_historico_mensagens(mensagens_anteriores):
 
 def extrair_texto(conteudo):
     """
-    Extrai o texto puro da resposta do modelo. Dependendo da versao do
-    langchain-google-genai, o conteudo pode vir como uma string simples ou
-    como uma lista de blocos (quando o modelo usa "thinking" internamente,
-    ele anexa uma assinatura tecnica que nao nos interessa). Essa funcao
-    normaliza os dois formatos possiveis para sempre devolver so o texto.
+    Extrai o texto puro da resposta do modelo.
     """
     if isinstance(conteudo, str):
         return conteudo
@@ -116,11 +111,10 @@ def extrair_texto(conteudo):
 def responder_paciente(conversa_id: int, mensagem_paciente: str, mensagens_anteriores: list):
     """
     Funcao principal do agente. Recebe a mensagem nova do paciente e o
-    historico da conversa, e devolve a resposta do agente (ja considerando
-    se ele precisou chamar a tool de agendamento ou nao).
+    historico da conversa, e devolve a resposta do agente.
     """
     llm = ChatGoogleGenerativeAI(
-        model="gemini-flash-latest",
+        model="gemini-3.1-flash-lite",
         google_api_key=os.getenv("GOOGLE_API_KEY"),
         temperature=0.4,
     )
@@ -134,9 +128,6 @@ def responder_paciente(conversa_id: int, mensagem_paciente: str, mensagens_anter
 
     resposta = llm_com_tools.invoke(mensagens)
 
-    # se o gemini decidiu chamar a tool de agendamento, precisamos executar
-    # a tool de verdade e mandar o resultado de volta pra ele formular a
-    # resposta final em texto natural pro paciente
     if resposta.tool_calls:
         mensagens.append(resposta)
 

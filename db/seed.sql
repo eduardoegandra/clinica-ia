@@ -5,7 +5,7 @@ INSERT INTO conteudo (titulo, descricao, texto) VALUES
 (
     'Horario de funcionamento',
     'Dias e horarios que a clinica atende',
-    'A Clinica Vida Plena funciona de segunda a sexta-feira, das 08:00 as 18:00. Nao ha atendimento aos sabados, domingos e feriados.'
+    'A Clinica Vida Plena funciona de segunda a sexta-feira, das 09:00 as 18:00. Nao ha atendimento aos sabados, domingos e feriados.'
 ),
 (
     'Especialidades atendidas',
