@@ -1,0 +1,16 @@
+# ambiente virtual do python
+backend/venv/
+
+# variaveis de ambiente com senha e chave de api
+backend/.env
+
+# cache do python
+__pycache__/
+*.pyc
+
+# dependencias do node (quando criarmos o front)
+frontend/node_modules/
+
+# arquivos do sistema/editor
+.DS_Store
+.vscode/

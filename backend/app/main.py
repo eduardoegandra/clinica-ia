@@ -1,0 +1,21 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.conteudo import router as conteudo_router
+
+app = FastAPI(title="Clinica IA - API")
+
+# libera o front (React, que vai rodar em outra porta) pra acessar essa API
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(conteudo_router)
+
+
+@app.get("/")
+def raiz():
+    return {"status": "API da clinica no ar"}

@@ -1,0 +1,21 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: clinica-ia-db
+    restart: always
+    command: ["postgres", "-c", "password_encryption=md5"]
+    environment:
+      POSTGRES_USER: clinica
+      POSTGRES_PASSWORD: clinica123
+      POSTGRES_DB: clinica_ia
+      POSTGRES_INITDB_ARGS: "--auth-host=md5"
+    ports:
+      - "5432:5432"
+    volumes:
+      - clinica_ia_data:/var/lib/postgresql/data
+      - ./db/tabelas.sql:/docker-entrypoint-initdb.d/tabelas.sql
+
+volumes:
+  clinica_ia_data:
