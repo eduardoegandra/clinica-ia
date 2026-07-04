@@ -29,6 +29,28 @@ Mensagem do paciente: "{mensagem}"
 Sentimento:"""
 
 
+def extrair_texto_resposta(conteudo):
+    """
+    Extrai o texto puro da resposta do modelo. Dependendo da versao do
+    langchain-google-genai, o conteudo pode vir como string simples ou como
+    lista de blocos (quando o modelo usa "thinking" internamente). Essa
+    funcao normaliza os dois formatos possiveis.
+    """
+    if isinstance(conteudo, str):
+        return conteudo
+
+    if isinstance(conteudo, list):
+        texto = ""
+        for parte in conteudo:
+            if isinstance(parte, dict) and parte.get("type") == "text":
+                texto += parte["text"]
+            elif isinstance(parte, str):
+                texto += parte
+        return texto
+
+    return str(conteudo)
+
+
 def avaliar_sentimento(mensagem: str) -> str:
     """
     Classifica o sentimento de uma mensagem do paciente como satisfeito,
@@ -37,7 +59,7 @@ def avaliar_sentimento(mensagem: str) -> str:
     """
     prompt = PROMPT_SENTIMENTO.format(mensagem=mensagem)
     resposta = llm_sentimento.invoke(prompt)
-    sentimento = resposta.content.strip().lower()
+    sentimento = extrair_texto_resposta(resposta.content).strip().lower()
 
     # protecao: se o modelo responder algo fora do esperado (raro, mas pode
     # acontecer), assumimos "neutro" como valor seguro em vez de quebrar
