@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import date
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.tools import tool
@@ -11,28 +12,90 @@ from app.agendamento import agendar_horario as executar_agendamento
 load_dotenv()
 
 
+def nome_e_valido(nome: str) -> bool:
+    """
+    Considera valido um nome com pelo menos duas palavras (nome + sobrenome),
+    cada uma com pelo menos 2 letras. Evita aceitar so um primeiro nome.
+    """
+    partes = [p for p in nome.strip().split() if len(p) >= 2]
+    return len(partes) >= 2
+
+
+def telefone_e_valido(telefone: str) -> bool:
+    """
+    Considera valido um telefone brasileiro com DDD: 10 ou 11 digitos,
+    e recusa numeros obviamente falsos (todos os digitos iguais, ex: 999999999).
+    """
+    digitos = re.sub(r"\D", "", telefone)
+
+    if len(digitos) not in (10, 11):
+        return False
+
+    if len(set(digitos)) == 1:
+        return False
+
+    return True
+
+
+def especialidade_e_valida(especialidade: str) -> bool:
+    """
+    Considera valida uma especialidade com pelo menos 3 letras. A validacao
+    detalhada de quais especialidades a clinica realmente oferece fica a
+    cargo da ferramenta de agendamento / base de conhecimento.
+    """
+    return bool(especialidade) and len(especialidade.strip()) >= 3
+
+
 def criar_tool_agendamento(conversa_id: int):
     """
     Cria a tool agendar_horario ja amarrada a uma conversa especifica.
     Fazemos isso porque o Gemini so deve preencher os dados que o PACIENTE
-    fornece (nome, telefone, dia, horario) - o conversa_id e um detalhe
-    interno do nosso sistema que o agente nao precisa saber que existe.
+    fornece (nome, telefone, especialidade, dia, horario) - o conversa_id e
+    um detalhe interno do nosso sistema que o agente nao precisa saber que existe.
     """
 
     @tool
-    def agendar_horario(nome_paciente: str, telefone_paciente: str, data_consulta: str, horario: str) -> dict:
+    def agendar_horario(
+        nome_paciente: str,
+        telefone_paciente: str,
+        especialidade: str,
+        data_consulta: str,
+        horario: str,
+    ) -> dict:
         """
         Tenta agendar uma consulta na clinica para o paciente.
         Use essa ferramenta somente quando o paciente ja tiver fornecido
-        TODOS os dados necessarios: nome completo, telefone, dia desejado
-        (formato AAAA-MM-DD) e horario desejado (formato HH:MM).
-        A clinica so agenda de segunda a sexta-feira, das 09:00 as 18:00.
-        Se algum dado estiver faltando, NAO chame essa ferramenta - primeiro
-        pergunte ao paciente o que falta.
+        TODOS os dados necessarios: nome completo (nome e sobrenome),
+        telefone com DDD, especialidade medica desejada, dia desejado
+        (formato AAAA-MM-DD) e horario desejado (formato HH:MM), e o
+        paciente ja tiver CONFIRMADO esses dados. A clinica so agenda de
+        segunda a sexta-feira, das 09:00 as 18:00. Se algum dado estiver
+        faltando ou parecer invalido - incluindo a especialidade nao
+        informada - NAO chame essa ferramenta - primeiro peça o dado
+        correto ao paciente.
         """
+        if not nome_e_valido(nome_paciente):
+            return {
+                "sucesso": False,
+                "erro": "Nome incompleto. Peça ao paciente o nome completo (nome e sobrenome)."
+            }
+
+        if not telefone_e_valido(telefone_paciente):
+            return {
+                "sucesso": False,
+                "erro": "Telefone invalido. Peça ao paciente um telefone com DDD (10 ou 11 digitos, ex: 31999999999)."
+            }
+
+        if not especialidade_e_valida(especialidade):
+            return {
+                "sucesso": False,
+                "erro": "Especialidade nao informada ou invalida. Peça ao paciente com qual especialidade/medico ele quer consultar."
+            }
+
         return executar_agendamento(
             nome_paciente=nome_paciente,
             telefone_paciente=telefone_paciente,
+            especialidade=especialidade,
             data_consulta=data_consulta,
             horario=horario,
             conversa_id=conversa_id,
@@ -64,15 +127,29 @@ Informacoes da Clinica Vida Plena:
 {contexto}
 
 Sobre agendamentos:
-- Para agendar, voce precisa que o paciente informe: nome completo, telefone,
-dia desejado e horario desejado.
-- Se faltar algum desses dados, PERGUNTE ao paciente antes de tentar agendar.
-- So use a ferramenta de agendamento quando tiver TODOS os dados.
-- A clinica so atende de segunda a sexta, das 09:00 as 18:00 - se o paciente
-pedir um horario fora disso, avise educadamente antes mesmo de tentar agendar.
-
-Seja sempre educado e breve nas respostas, como um atendente de clinica de
-verdade seria."""
+- Para agendar, voce precisa que o paciente informe: nome completo (nome e
+sobrenome), telefone com DDD, especialidade medica desejada, dia desejado
+e horario desejado.
+- Se faltar algum desses dados - incluindo a especialidade - PERGUNTE ao
+paciente antes de tentar agendar. NUNCA assuma ou escolha uma especialidade
+por conta propria.
+- Se o nome parecer incompleto (so um nome, sem sobrenome) ou o telefone
+parecer invalido (poucos digitos, ou numeros repetidos como 999999999),
+peça o dado correto antes de continuar.
+- Se a especialidade pedida nao existir na lista de informacoes da clinica
+acima, avise o paciente e mostre quais especialidades estao disponiveis.
+- ANTES de chamar a ferramenta de agendamento, repita os dados coletados
+(nome, telefone, especialidade, data e horario) para o paciente e peça uma
+confirmação explicita (ex: "confirma esses dados?"). So chame a ferramenta
+depois que o paciente confirmar.
+- IMPORTANTE: voce NAO deve calcular ou adivinhar sozinho se uma data cai em
+um dia da semana valido (segunda a sexta) ou se um horario esta dentro do
+expediente. Esses calculos sao feitos pela propria ferramenta de agendamento,
+que e confiavel. Sempre que tiver todos os dados confirmados, CHAME a
+ferramenta e deixe ela validar - nunca recuse um agendamento por conta
+propria antes de tentar. Se a ferramenta recusar ou apontar um erro,
+explique ao paciente o motivo que ELA retornou e peça o dado corrigido,
+sem adicionar suposicoes suas."""
 
 
 def montar_historico_mensagens(mensagens_anteriores):

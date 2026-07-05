@@ -8,6 +8,7 @@ function Navbar() {
     { path: '/conteudos', label: 'Conteúdos' },
     { path: '/conversas', label: 'Conversas' },
     { path: '/mensagens', label: 'Mensagens' },
+    { path: '/agendamentos', label: 'Agendamentos' },
   ]
 
   return (

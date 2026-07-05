@@ -4,6 +4,7 @@ import Chat from './pages/Chat'
 import Conteudos from './pages/Conteudos'
 import Conversas from './pages/Conversas'
 import Mensagens from './pages/Mensagens'
+import Agendamentos from './pages/Agendamentos'
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
           <Route path="/conteudos" element={<Conteudos />} />
           <Route path="/conversas" element={<Conversas />} />
           <Route path="/mensagens" element={<Mensagens />} />
+          <Route path="/agendamentos" element={<Agendamentos />} />
         </Routes>
       </div>
     </BrowserRouter>
