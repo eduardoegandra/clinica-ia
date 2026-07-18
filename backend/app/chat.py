@@ -57,25 +57,27 @@ def criar_conversa_nova():
     return novo_id
 
 
-def processar_avaliacao_sentimento(mensagem_id: int, texto_paciente: str):
-    """
-    Roda a avaliacao de sentimento (heuristica local, sem chamada de API)
-    e salva no banco. Mantemos como background task mesmo sendo instantanea,
-    pra nao acoplar a logica de avaliacao ao tempo de resposta do endpoint
-    principal - se um dia trocarmos a heuristica por outra abordagem mais
-    pesada, o endpoint de chat nao precisa mudar nada.
-    """
-    sentimento = avaliar_sentimento(texto_paciente)
-
+def salvar_sentimento(mensagem_id: int, sentimento: str):
+    """Grava o sentimento na coluna da propria mensagem do paciente."""
     conn = get_connection()
     cur = conn.cursor()
     cur.execute(
-        "INSERT INTO avaliacao (mensagem_id, sentimento) VALUES (%s, %s)",
-        (mensagem_id, sentimento),
+        "UPDATE mensagem SET sentimento = %s WHERE id = %s",
+        (sentimento, mensagem_id),
     )
     conn.commit()
     cur.close()
     conn.close()
+
+
+def processar_avaliacao_sentimento_fallback(mensagem_id: int, texto_paciente: str):
+    """
+    So roda quando o agente NAO incluiu a etiqueta de sentimento na propria
+    resposta (caso raro - etiqueta ausente ou mal formatada). Usa a
+    heuristica local como plano B, sem gastar nenhuma chamada de API extra.
+    """
+    sentimento = avaliar_sentimento(texto_paciente)
+    salvar_sentimento(mensagem_id, sentimento)
 
 
 @router.post("/")
@@ -93,20 +95,26 @@ def conversar(dados: ChatRequest, background_tasks: BackgroundTasks):
     # salvar, que vai ser passada separada pro agente)
     historico = buscar_historico(conversa_id)[:-1]
 
-    # chama o agente de ia pra gerar a resposta (unica chamada de LLM
-    # nesse fluxo, ja que o sentimento agora e calculado localmente)
-    resposta_texto = responder_paciente(
+    # chama o agente de ia pra gerar a resposta - o sentimento vem embutido
+    # na mesma chamada, sem precisar de uma segunda requisicao a API
+    resposta_texto, sentimento = responder_paciente(
         conversa_id=conversa_id,
         mensagem_paciente=dados.mensagem,
         mensagens_anteriores=historico,
     )
 
-    # salva a resposta do agente tambem
+    # salva a resposta do agente (ja sem a etiqueta de sentimento, que foi
+    # removida dentro de responder_paciente)
     salvar_mensagem(conversa_id, "agente", resposta_texto)
 
-    # dispara a avaliacao de sentimento em segundo plano - o paciente
-    # recebe a resposta sem esperar isso terminar, e nunca ve o resultado
-    background_tasks.add_task(processar_avaliacao_sentimento, mensagem_id, dados.mensagem)
+    if sentimento:
+        # o proprio agente ja classificou certo, so persiste no banco
+        background_tasks.add_task(salvar_sentimento, mensagem_id, sentimento)
+    else:
+        # fallback raro: a etiqueta nao veio, usa a heuristica local
+        background_tasks.add_task(
+            processar_avaliacao_sentimento_fallback, mensagem_id, dados.mensagem
+        )
 
     return {
         "conversa_id": conversa_id,

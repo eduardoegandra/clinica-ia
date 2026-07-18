@@ -70,7 +70,7 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Crie um arquivo `.env` dentro da pasta `backend` com base no `.env.example`:
+Crie um arquivo `.env` dentro da pasta `backend`:
 
 ```env
 DB_HOST=127.0.0.1

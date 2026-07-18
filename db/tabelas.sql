@@ -19,33 +19,23 @@ CREATE TABLE conversa (
 -- Tabela mensagem: cada mensagem trocada dentro de uma conversa
 -- remetente guarda se quem mandou foi o "paciente" ou o "agente"
 -- 1 conversa tem N mensagens (FK conversa_id)
+-- sentimento guarda a avaliacao interna feita pelo agente (satisfeito/
+-- neutro/insatisfeito) sobre a mensagem do paciente - nao aparece pro
+-- paciente, e fica nulo em mensagens do proprio agente
 CREATE TABLE mensagem (
     id SERIAL PRIMARY KEY,
     remetente VARCHAR(20) NOT NULL,
     texto TEXT NOT NULL,
     data_criacao TIMESTAMP NOT NULL DEFAULT NOW(),
     conversa_id INTEGER NOT NULL,
+    sentimento VARCHAR(20),
     CONSTRAINT fk_mensagem_conversa
-        FOREIGN KEY (conversa_id) REFERENCES conversa(id) ON DELETE CASCADE
-);
-
--- Tabela avaliacao: avaliacao interna que o agente faz de cada mensagem do
--- paciente (satisfeito/neutro/insatisfeito). Nao aparece pro paciente, so fica
--- salva no banco pra analise. Cada mensagem tem no maximo uma avaliacao.
-CREATE TABLE avaliacao (
-    id SERIAL PRIMARY KEY,
-    mensagem_id INTEGER NOT NULL UNIQUE,
-    sentimento VARCHAR(20) NOT NULL,
-    data_criacao TIMESTAMP NOT NULL DEFAULT NOW(),
-    CONSTRAINT fk_avaliacao_mensagem
-        FOREIGN KEY (mensagem_id) REFERENCES mensagem(id) ON DELETE CASCADE,
-    CONSTRAINT chk_avaliacao_sentimento
-        CHECK (sentimento IN ('satisfeito', 'neutro', 'insatisfeito'))
+        FOREIGN KEY (conversa_id) REFERENCES conversa(id) ON DELETE CASCADE,
+    CONSTRAINT chk_mensagem_sentimento
+        CHECK (sentimento IS NULL OR sentimento IN ('satisfeito', 'neutro', 'insatisfeito'))
 );
 
 -- Tabela agendamento: guarda o resultado de quando o paciente tenta marcar
--- uma consulta via tool "agendar_horario". status indica se a tool aceitou
--- o horario (segunda a sexta, 09:00 as 18:00) ou recusou
 CREATE TABLE agendamento (
     id SERIAL PRIMARY KEY,
     conversa_id INTEGER NOT NULL,
