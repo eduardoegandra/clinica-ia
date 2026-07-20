@@ -11,9 +11,7 @@ from dotenv import load_dotenv
 from app.base_conhecimento import buscar_base_conhecimento
 from app.agendamento import agendar_horario as executar_agendamento
 
-
 load_dotenv()
-
 
 DIAS_SEMANA_PT = {
     "Monday": "segunda-feira",
@@ -85,7 +83,7 @@ def montar_bloco_base_conhecimento() -> str:
     if not isinstance(conteudos, list):
         raise ValueError(
             "buscar_base_conhecimento() deve retornar uma lista de dicionarios "
-            "no formato [{'titulo': '...', 'texto': '...'}]."
+            "no formato [{'titulo': '...', 'descricao': '...', 'texto': '...'}]."
         )
 
     partes = ["<documents>"]
@@ -97,6 +95,7 @@ def montar_bloco_base_conhecimento() -> str:
             )
 
         titulo = escape(str(item.get("titulo", f"Conteudo {i}")).strip())
+        descricao = escape(str(item.get("descricao", "")).strip())
         texto = escape(str(item.get("texto", "")).strip())
 
         if not texto:
@@ -105,6 +104,7 @@ def montar_bloco_base_conhecimento() -> str:
         partes.append(
             f'<document index="{i}">\n'
             f'    <title>{titulo}</title>\n'
+            f'    <description>{descricao}</description>\n'
             f'    <content>{texto}</content>\n'
             f'</document>'
         )

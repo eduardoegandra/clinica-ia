@@ -7,8 +7,8 @@ def buscar_base_conhecimento() -> list[dict]:
     dicionarios no formato esperado pelo agente:
 
     [
-        {"titulo": "Convenios", "texto": "Aceitamos ..."},
-        {"titulo": "Endereco", "texto": "Rua ..."},
+        {"titulo": "Convenios", "descricao": "Aceitamos ...", "texto": "..."},
+        {"titulo": "Endereco", "descricao": "", "texto": "Rua ..."},
     ]
     """
     conn = get_connection()
@@ -17,7 +17,7 @@ def buscar_base_conhecimento() -> list[dict]:
     try:
         cur.execute(
             """
-            SELECT titulo, texto
+            SELECT titulo, descricao, texto
             FROM conteudo
             ORDER BY id
             """
@@ -28,7 +28,8 @@ def buscar_base_conhecimento() -> list[dict]:
         resultado = []
         for linha in linhas:
             titulo = (linha[0] or "").strip()
-            texto = (linha[1] or "").strip()
+            descricao = (linha[1] or "").strip()
+            texto = (linha[2] or "").strip()
 
             if not texto:
                 continue
@@ -36,6 +37,7 @@ def buscar_base_conhecimento() -> list[dict]:
             resultado.append(
                 {
                     "titulo": titulo if titulo else "Conteudo sem titulo",
+                    "descricao": descricao,
                     "texto": texto,
                 }
             )
