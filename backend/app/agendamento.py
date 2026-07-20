@@ -23,6 +23,7 @@ def agendar_horario(
     - so permite agendamento de segunda a sexta
     - so permite horario entre 09:00 e 18:00
     - nao permite data no passado
+    - nao permite horario passado quando a data for hoje
     - nao permite dois agendamentos confirmados no mesmo dia/horario
     """
 
@@ -35,11 +36,20 @@ def agendar_horario(
             "motivo": "Data ou horario em formato invalido. Use o formato AAAA-MM-DD para data e HH:MM para horario.",
         }
 
-    hoje = date.today()
+    agora = datetime.now()
+    hoje = agora.date()
+    horario_atual = agora.time().replace(second=0, microsecond=0)
+
     if data_convertida < hoje:
         return {
             "status": "recusado",
             "motivo": "Nao e possivel agendar em uma data que ja passou.",
+        }
+
+    if data_convertida == hoje and horario_convertido <= horario_atual:
+        return {
+            "status": "recusado",
+            "motivo": "Nao e possivel agendar para hoje em um horario que ja passou. Escolha um horario futuro.",
         }
 
     if data_convertida.weekday() > 4:
