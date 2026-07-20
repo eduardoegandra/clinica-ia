@@ -2,6 +2,13 @@ import { useState, useEffect } from 'react'
 import api from '../services/api'
 import ConfirmModal from '../components/ConfirmModal'
 
+const LIMITE_CARACTERES_LISTAGEM = 150
+
+function truncar(texto, limite = LIMITE_CARACTERES_LISTAGEM) {
+  if (!texto || texto.length <= limite) return texto
+  return texto.slice(0, limite).trimEnd() + '...'
+}
+
 function Conteudos() {
   const [conteudos, setConteudos] = useState([])
   const [carregando, setCarregando] = useState(true)
@@ -10,6 +17,7 @@ function Conteudos() {
   const [salvando, setSalvando] = useState(false)
   const [modalAberto, setModalAberto] = useState(false)
   const [idParaExcluir, setIdParaExcluir] = useState(null)
+  const [expandidos, setExpandidos] = useState(new Set())
 
   async function carregarConteudos() {
     setCarregando(true)
@@ -33,6 +41,18 @@ function Conteudos() {
       clearTimeout(timer)
     }
   }, [])
+
+  function alternarExpandido(id) {
+    setExpandidos((atual) => {
+      const novo = new Set(atual)
+      if (novo.has(id)) {
+        novo.delete(id)
+      } else {
+        novo.add(id)
+      }
+      return novo
+    })
+  }
 
   function abrirModalNovo() {
     setEditandoId(null)
@@ -114,34 +134,52 @@ function Conteudos() {
       )}
 
       <div className="space-y-3">
-        {conteudos.map((conteudo) => (
-          <div
-            key={conteudo.id}
-            className="bg-white border border-slate-200 rounded-xl p-4 flex justify-between items-start"
-          >
-            <div>
-              <h3 className="font-semibold text-slate-800">{conteudo.titulo}</h3>
-              {conteudo.descricao && (
-                <p className="text-xs text-slate-400 mb-1">{conteudo.descricao}</p>
-              )}
-              <p className="text-sm text-slate-600">{conteudo.texto}</p>
+        {conteudos.map((conteudo) => {
+          const precisaTruncar = conteudo.texto && conteudo.texto.length > LIMITE_CARACTERES_LISTAGEM
+          const estaExpandido = expandidos.has(conteudo.id)
+          const textoExibido = estaExpandido || !precisaTruncar
+            ? conteudo.texto
+            : truncar(conteudo.texto)
+
+          return (
+            <div
+              key={conteudo.id}
+              className="bg-white border border-slate-200 rounded-xl p-4 flex justify-between items-start"
+            >
+              <div>
+                <h3 className="font-semibold text-slate-800">{conteudo.titulo}</h3>
+                {conteudo.descricao && (
+                  <p className="text-xs text-slate-400 mb-1">
+                    {truncar(conteudo.descricao, 80)}
+                  </p>
+                )}
+                <p className="text-sm text-slate-600 whitespace-pre-wrap">{textoExibido}</p>
+                {precisaTruncar && (
+                  <button
+                    onClick={() => alternarExpandido(conteudo.id)}
+                    className="text-xs text-blue-600 font-medium hover:underline mt-1"
+                  >
+                    {estaExpandido ? 'Ver menos' : 'Ver mais'}
+                  </button>
+                )}
+              </div>
+              <div className="flex gap-2 shrink-0 ml-4">
+                <button
+                  onClick={() => abrirModalEdicao(conteudo)}
+                  className="text-blue-600 text-sm font-medium hover:underline"
+                >
+                  Editar
+                </button>
+                <button
+                  onClick={() => pedirConfirmacaoExclusao(conteudo.id)}
+                  className="text-red-500 text-sm font-medium hover:underline"
+                >
+                  Excluir
+                </button>
+              </div>
             </div>
-            <div className="flex gap-2 shrink-0 ml-4">
-              <button
-                onClick={() => abrirModalEdicao(conteudo)}
-                className="text-blue-600 text-sm font-medium hover:underline"
-              >
-                Editar
-              </button>
-              <button
-                onClick={() => pedirConfirmacaoExclusao(conteudo.id)}
-                className="text-red-500 text-sm font-medium hover:underline"
-              >
-                Excluir
-              </button>
-            </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {/* modal de cadastro/edicao */}
