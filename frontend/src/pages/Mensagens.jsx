@@ -9,9 +9,6 @@ function Mensagens() {
   const [mensagens, setMensagens] = useState([])
   const [carregando, setCarregando] = useState(true)
 
-  const [form, setForm] = useState({ remetente: 'paciente', texto: '', conversa_id: '' })
-  const [salvando, setSalvando] = useState(false)
-
   async function carregarMensagens() {
     setCarregando(true)
     try {
@@ -45,29 +42,6 @@ function Mensagens() {
       setSearchParams({ conversa_id: valor })
     } else {
       setSearchParams({})
-    }
-  }
-
-  async function cadastrarMensagem() {
-    if (!form.texto.trim() || !form.conversa_id) {
-      alert('Texto e ID da conversa são obrigatórios.')
-      return
-    }
-
-    setSalvando(true)
-    try {
-      await api.post('/mensagem/', {
-        remetente: form.remetente,
-        texto: form.texto,
-        conversa_id: Number(form.conversa_id),
-      })
-      setForm({ remetente: 'paciente', texto: '', conversa_id: form.conversa_id })
-      await carregarMensagens()
-    } catch (erro) {
-      alert('Não foi possível cadastrar. Confira se o ID da conversa existe.')
-      console.error(erro)
-    } finally {
-      setSalvando(false)
     }
   }
 
@@ -105,43 +79,6 @@ function Mensagens() {
           </button>
         )}
       </div>
-
-      {!visualizandoConversaEspecifica && (
-        <div className="bg-white border border-slate-200 rounded-xl p-5 mb-8">
-          <h2 className="font-semibold text-slate-700 mb-4">Nova mensagem</h2>
-          <div className="grid grid-cols-2 gap-3 mb-3">
-            <select
-              value={form.remetente}
-              onChange={(e) => setForm({ ...form, remetente: e.target.value })}
-              className="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="paciente">Paciente</option>
-              <option value="agente">Agente</option>
-            </select>
-            <input
-              type="number"
-              placeholder="ID da conversa"
-              value={form.conversa_id}
-              onChange={(e) => setForm({ ...form, conversa_id: e.target.value })}
-              className="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <textarea
-            placeholder="Texto da mensagem"
-            rows={2}
-            value={form.texto}
-            onChange={(e) => setForm({ ...form, texto: e.target.value })}
-            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 mb-3"
-          />
-          <button
-            onClick={cadastrarMensagem}
-            disabled={salvando}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40 transition-colors"
-          >
-            Cadastrar
-          </button>
-        </div>
-      )}
 
       {carregando && <p className="text-slate-400 text-sm">Carregando...</p>}
 

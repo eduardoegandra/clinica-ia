@@ -6,7 +6,6 @@ import ConfirmModal from '../components/ConfirmModal'
 function Conversas() {
   const [conversas, setConversas] = useState([])
   const [carregando, setCarregando] = useState(true)
-  const [criando, setCriando] = useState(false)
   const [idParaExcluir, setIdParaExcluir] = useState(null)
 
   async function carregarConversas() {
@@ -32,19 +31,6 @@ function Conversas() {
     }
   }, [])
 
-  async function criarConversa() {
-    setCriando(true)
-    try {
-      await api.post('/conversa/')
-      await carregarConversas()
-    } catch (erro) {
-      alert('Não foi possível criar a conversa.')
-      console.error(erro)
-    } finally {
-      setCriando(false)
-    }
-  }
-
   function pedirConfirmacaoExclusao(id) {
     setIdParaExcluir(id)
   }
@@ -69,19 +55,14 @@ function Conversas() {
     <div className="p-6 max-w-4xl mx-auto">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-slate-800">Conversas</h1>
-        <button
-          onClick={criarConversa}
-          disabled={criando}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40 transition-colors"
-        >
-          + Nova conversa
-        </button>
       </div>
 
       {carregando && <p className="text-slate-400 text-sm">Carregando...</p>}
 
       {!carregando && conversas.length === 0 && (
-        <p className="text-slate-400 text-sm">Nenhuma conversa cadastrada ainda.</p>
+        <p className="text-slate-400 text-sm">
+          Nenhuma conversa cadastrada ainda. Inicie uma pelo chat.
+        </p>
       )}
 
       <div className="space-y-3">
