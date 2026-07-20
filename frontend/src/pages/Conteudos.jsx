@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../services/api'
+import ConfirmModal from '../components/ConfirmModal'
 
 function Conteudos() {
   const [conteudos, setConteudos] = useState([])
@@ -8,6 +9,7 @@ function Conteudos() {
   const [form, setForm] = useState({ titulo: '', descricao: '', texto: '' })
   const [salvando, setSalvando] = useState(false)
   const [modalAberto, setModalAberto] = useState(false)
+  const [idParaExcluir, setIdParaExcluir] = useState(null)
 
   async function carregarConteudos() {
     setCarregando(true)
@@ -77,16 +79,19 @@ function Conteudos() {
     }
   }
 
-  async function excluir(id) {
-    const confirmar = window.confirm('Tem certeza que deseja excluir este conteúdo?')
-    if (!confirmar) return
+  function pedirConfirmacaoExclusao(id) {
+    setIdParaExcluir(id)
+  }
 
+  async function confirmarExclusao() {
     try {
-      await api.delete(`/conteudo/${id}`)
+      await api.delete(`/conteudo/${idParaExcluir}`)
       await carregarConteudos()
     } catch (erro) {
       alert('Não foi possível excluir. Tente novamente.')
       console.error(erro)
+    } finally {
+      setIdParaExcluir(null)
     }
   }
 
@@ -129,7 +134,7 @@ function Conteudos() {
                 Editar
               </button>
               <button
-                onClick={() => excluir(conteudo.id)}
+                onClick={() => pedirConfirmacaoExclusao(conteudo.id)}
                 className="text-red-500 text-sm font-medium hover:underline"
               >
                 Excluir
@@ -196,6 +201,15 @@ function Conteudos() {
           </div>
         </div>
       )}
+
+      {/* modal de confirmacao de exclusao */}
+      <ConfirmModal
+        aberto={idParaExcluir !== null}
+        titulo="Excluir conteúdo"
+        mensagem="Tem certeza que deseja excluir este conteúdo? Essa ação não pode ser desfeita."
+        onConfirmar={confirmarExclusao}
+        onCancelar={() => setIdParaExcluir(null)}
+      />
     </div>
   )
 }

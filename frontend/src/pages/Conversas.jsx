@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../services/api'
+import ConfirmModal from '../components/ConfirmModal'
 
 function Conversas() {
   const [conversas, setConversas] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [criando, setCriando] = useState(false)
+  const [idParaExcluir, setIdParaExcluir] = useState(null)
 
   async function carregarConversas() {
     setCarregando(true)
@@ -20,8 +22,6 @@ function Conversas() {
   }
 
   useEffect(() => {
-    // veja o comentario equivalente em Conteudos.jsx - evita a chamada
-    // duplicada causada pelo React.StrictMode em desenvolvimento
     let ativo = true
     const timer = setTimeout(() => {
       if (ativo) carregarConversas()
@@ -45,18 +45,19 @@ function Conversas() {
     }
   }
 
-  async function excluirConversa(id) {
-    const confirmar = window.confirm(
-      'Tem certeza? Isso vai excluir também todas as mensagens e agendamentos dessa conversa.'
-    )
-    if (!confirmar) return
+  function pedirConfirmacaoExclusao(id) {
+    setIdParaExcluir(id)
+  }
 
+  async function confirmarExclusao() {
     try {
-      await api.delete(`/conversa/${id}`)
+      await api.delete(`/conversa/${idParaExcluir}`)
       await carregarConversas()
     } catch (erro) {
       alert('Não foi possível excluir. Tente novamente.')
       console.error(erro)
+    } finally {
+      setIdParaExcluir(null)
     }
   }
 
@@ -105,7 +106,7 @@ function Conversas() {
                 Ver mensagens
               </Link>
               <button
-                onClick={() => excluirConversa(conversa.id)}
+                onClick={() => pedirConfirmacaoExclusao(conversa.id)}
                 className="text-red-500 text-sm font-medium hover:underline"
               >
                 Excluir
@@ -114,6 +115,14 @@ function Conversas() {
           </div>
         ))}
       </div>
+
+      <ConfirmModal
+        aberto={idParaExcluir !== null}
+        titulo="Excluir conversa"
+        mensagem="Tem certeza? Isso vai excluir também todas as mensagens e agendamentos dessa conversa. Essa ação não pode ser desfeita."
+        onConfirmar={confirmarExclusao}
+        onCancelar={() => setIdParaExcluir(null)}
+      />
     </div>
   )
 }
