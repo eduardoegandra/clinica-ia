@@ -1,13 +1,21 @@
 from datetime import datetime, date, time
+
 from app.db import get_connection, release_connection
 
 
-def agendar_horario(nome_paciente: str, telefone_paciente: str, data_consulta: str, horario: str, conversa_id: int):
+def agendar_horario(
+    nome_paciente: str,
+    telefone_paciente: str,
+    especialidade: str,
+    data_consulta: str,
+    horario: str,
+    conversa_id: int,
+):
     """
     Tenta agendar uma consulta pro paciente. Essa funcao eh a tool que o
     agente de IA vai chamar quando o paciente pedir pra marcar uma consulta.
 
-    Regras (conforme o PDF do teste):
+    Regras:
     - so permite agendamento de segunda a sexta
     - so permite horario entre 09:00 e 18:00
     - nao permite data no passado
@@ -51,36 +59,57 @@ def agendar_horario(nome_paciente: str, telefone_paciente: str, data_consulta: s
     conn = get_connection()
     cur = conn.cursor()
 
-    cur.execute(
-        """
-        SELECT id FROM agendamento
-        WHERE data_consulta = %s AND horario = %s AND status = 'confirmado'
-        """,
-        (data_convertida, horario_convertido),
-    )
-    if cur.fetchone() is not None:
-        cur.close()
-        release_connection(conn)
+    try:
+        cur.execute(
+            """
+            SELECT id
+            FROM agendamento
+            WHERE data_consulta = %s
+              AND horario = %s
+              AND status = 'confirmado'
+            """,
+            (data_convertida, horario_convertido),
+        )
+
+        if cur.fetchone() is not None:
+            return {
+                "status": "recusado",
+                "motivo": "Ja existe uma consulta confirmada nesse dia e horario. Escolha outro horario.",
+            }
+
+        cur.execute(
+            """
+            INSERT INTO agendamento (
+                conversa_id,
+                nome_paciente,
+                telefone_paciente,
+                especialidade,
+                data_consulta,
+                horario,
+                status
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, 'confirmado')
+            RETURNING id
+            """,
+            (
+                conversa_id,
+                nome_paciente,
+                telefone_paciente,
+                especialidade,
+                data_convertida,
+                horario_convertido,
+            ),
+        )
+
+        novo_id = cur.fetchone()[0]
+        conn.commit()
+
         return {
-            "status": "recusado",
-            "motivo": "Ja existe uma consulta confirmada nesse dia e horario. Escolha outro horario.",
+            "status": "confirmado",
+            "agendamento_id": novo_id,
+            "mensagem": f"Consulta de {especialidade} agendada para {data_consulta} as {horario}.",
         }
 
-    cur.execute(
-        """
-        INSERT INTO agendamento (conversa_id, nome_paciente, telefone_paciente, data_consulta, horario, status)
-        VALUES (%s, %s, %s, %s, %s, 'confirmado')
-        RETURNING id
-        """,
-        (conversa_id, nome_paciente, telefone_paciente, data_convertida, horario_convertido),
-    )
-    novo_id = cur.fetchone()[0]
-    conn.commit()
-    cur.close()
-    release_connection(conn)
-
-    return {
-        "status": "confirmado",
-        "agendamento_id": novo_id,
-        "mensagem": f"Consulta agendada para {data_consulta} as {horario}.",
-    }
+    finally:
+        cur.close()
+        release_connection(conn)

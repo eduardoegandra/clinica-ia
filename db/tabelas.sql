@@ -1,4 +1,3 @@
-
 -- Tabela conteudo: guarda os conteudos da base de conhecimento da clinica
 -- (horario de funcionamento, especialidades, medicos, dados pra agendamento etc)
 -- essa base e o que o agente de IA vai ler pra responder o paciente
@@ -41,6 +40,7 @@ CREATE TABLE agendamento (
     conversa_id INTEGER NOT NULL,
     nome_paciente VARCHAR(255) NOT NULL,
     telefone_paciente VARCHAR(20) NOT NULL,
+    especialidade VARCHAR(100) NOT NULL,
     data_consulta DATE NOT NULL,
     horario TIME NOT NULL,
     status VARCHAR(20) NOT NULL,
