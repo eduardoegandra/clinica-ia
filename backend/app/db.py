@@ -13,6 +13,12 @@ os.environ["PGCLIENTENCODING"] = "UTF8"
 # reaproveitadas entre as requisicoes. Isso evita o custo de abrir/fechar
 # uma conexao TCP nova a cada chamada da API, que e caro em tempo e
 # recursos - especialmente sob varias requisicoes simultaneas.
+#
+# options="-c timezone=America/Sao_Paulo": forca cada conexao aberta pelo
+# pool a usar o fuso horario de Brasilia. Sem isso, o Postgres (rodando em
+# UTC dentro do container Docker) grava NOW() em UTC, e como as colunas sao
+# TIMESTAMP sem timezone, o horario exibido no frontend fica 3h a frente do
+# horario real de criacao.
 _pool = psycopg2.pool.ThreadedConnectionPool(
     minconn=1,
     maxconn=10,
@@ -22,6 +28,7 @@ _pool = psycopg2.pool.ThreadedConnectionPool(
     user=os.getenv("DB_USER"),
     password=os.getenv("DB_PASSWORD"),
     client_encoding="utf8",
+    options="-c timezone=America/Sao_Paulo",
 )
 
 
