@@ -26,7 +26,18 @@ function Mensagens() {
   }
 
   useEffect(() => {
-    carregarMensagens()
+    // mesmo mecanismo usado nas outras paginas: evita a chamada duplicada
+    // do React.StrictMode, e como fica atrelado ao ciclo normal do effect,
+    // continua recarregando certinho quando o filtro (conversaIdFiltro)
+    // muda de verdade, nao so na primeira montagem
+    let ativo = true
+    const timer = setTimeout(() => {
+      if (ativo) carregarMensagens()
+    }, 0)
+    return () => {
+      ativo = false
+      clearTimeout(timer)
+    }
   }, [conversaIdFiltro])
 
   function aplicarFiltro(valor) {
@@ -74,7 +85,6 @@ function Mensagens() {
           : 'Mensagens'}
       </h1>
 
-      {/* filtro por conversa */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 flex items-center gap-3">
         <label className="text-sm text-slate-600 font-medium">
           Abrir conversa (ID):
@@ -96,7 +106,6 @@ function Mensagens() {
         )}
       </div>
 
-      {/* formulario de cadastro manual - so aparece na visao geral, pra nao poluir a leitura de uma conversa especifica */}
       {!visualizandoConversaEspecifica && (
         <div className="bg-white border border-slate-200 rounded-xl p-5 mb-8">
           <h2 className="font-semibold text-slate-700 mb-4">Nova mensagem</h2>
@@ -140,7 +149,6 @@ function Mensagens() {
         <p className="text-slate-400 text-sm">Nenhuma mensagem encontrada.</p>
       )}
 
-      {/* visao de conversa especifica: estilo bolhas de chat, so leitura */}
       {visualizandoConversaEspecifica && mensagens.length > 0 && (
         <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
           {mensagens.map((msg) => (
@@ -171,7 +179,6 @@ function Mensagens() {
         </div>
       )}
 
-      {/* visao geral: lista plana com badge indicando a conversa de cada mensagem */}
       {!visualizandoConversaEspecifica && (
         <div className="space-y-2">
           {mensagens.map((msg) => (

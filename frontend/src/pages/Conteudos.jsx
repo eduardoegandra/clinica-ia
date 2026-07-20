@@ -21,7 +21,19 @@ function Conteudos() {
   }
 
   useEffect(() => {
-    carregarConteudos()
+    // agenda a chamada em vez de rodar direto - isso evita a chamada
+    // duplicada que o React.StrictMode causa em desenvolvimento (ele monta,
+    // desmonta e monta o componente de novo de forma sincrona; o cleanup
+    // abaixo cancela a chamada agendada na primeira montagem, sobrando so
+    // uma chamada real, da segunda montagem)
+    let ativo = true
+    const timer = setTimeout(() => {
+      if (ativo) carregarConteudos()
+    }, 0)
+    return () => {
+      ativo = false
+      clearTimeout(timer)
+    }
   }, [])
 
   function iniciarEdicao(conteudo) {
@@ -80,7 +92,6 @@ function Conteudos() {
         Base de Conhecimento
       </h1>
 
-      {/* formulario de cadastro/edicao */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 mb-8">
         <h2 className="font-semibold text-slate-700 mb-4">
           {editandoId ? 'Editar conteúdo' : 'Novo conteúdo'}
@@ -129,7 +140,6 @@ function Conteudos() {
         </div>
       </div>
 
-      {/* listagem */}
       <h2 className="font-semibold text-slate-700 mb-3">Conteúdos cadastrados</h2>
 
       {carregando && <p className="text-slate-400 text-sm">Carregando...</p>}

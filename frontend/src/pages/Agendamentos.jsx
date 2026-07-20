@@ -18,7 +18,16 @@ function Agendamentos() {
   }
 
   useEffect(() => {
-    carregarAgendamentos()
+    // veja o comentario equivalente em Conteudos.jsx - evita a chamada
+    // duplicada causada pelo React.StrictMode em desenvolvimento
+    let ativo = true
+    const timer = setTimeout(() => {
+      if (ativo) carregarAgendamentos()
+    }, 0)
+    return () => {
+      ativo = false
+      clearTimeout(timer)
+    }
   }, [])
 
   function formatarData(dataIso) {
@@ -30,7 +39,8 @@ function Agendamentos() {
     <div className="p-6 max-w-4xl mx-auto">
       <h1 className="text-2xl font-bold text-slate-800 mb-2">Agendamentos</h1>
       <p className="text-xs text-slate-400 mb-6">
-        Tela de visualização — para acompanhar os agendamentos marcados pelo agente.
+        Tela extra de visualização — não fazia parte do CRUD exigido, criada
+        para acompanhar os agendamentos gerados pelo agente de IA.
       </p>
 
       {carregando && <p className="text-slate-400 text-sm">Carregando...</p>}

@@ -20,7 +20,16 @@ function Conversas() {
   }
 
   useEffect(() => {
-    carregarConversas()
+    // veja o comentario equivalente em Conteudos.jsx - evita a chamada
+    // duplicada causada pelo React.StrictMode em desenvolvimento
+    let ativo = true
+    const timer = setTimeout(() => {
+      if (ativo) carregarConversas()
+    }, 0)
+    return () => {
+      ativo = false
+      clearTimeout(timer)
+    }
   }, [])
 
   async function criarConversa() {
