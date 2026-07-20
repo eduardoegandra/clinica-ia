@@ -1,6 +1,6 @@
 import os
 import re
-from datetime import date, datetime
+from datetime import datetime
 from xml.sax.saxutils import escape
 
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -13,6 +13,17 @@ from app.agendamento import agendar_horario as executar_agendamento
 
 
 load_dotenv()
+
+
+DIAS_SEMANA_PT = {
+    "Monday": "segunda-feira",
+    "Tuesday": "terça-feira",
+    "Wednesday": "quarta-feira",
+    "Thursday": "quinta-feira",
+    "Friday": "sexta-feira",
+    "Saturday": "sábado",
+    "Sunday": "domingo",
+}
 
 
 def criar_tool_agendamento(conversa_id: int):
@@ -106,7 +117,11 @@ def montar_prompt_sistema():
     """
     Monta o prompt de sistema do agente.
     """
-    hoje = date.today().strftime("%Y-%m-%d")
+    agora = datetime.now()
+    hoje = agora.strftime("%Y-%m-%d")
+    hora_atual = agora.strftime("%H:%M")
+    dia_semana = DIAS_SEMANA_PT[agora.strftime("%A")]
+
     base_conhecimento = montar_bloco_base_conhecimento()
 
     return f"""
@@ -123,7 +138,18 @@ def montar_prompt_sistema():
 
 <runtime_context>
     <current_date>{hoje}</current_date>
+    <current_time>{hora_atual}</current_time>
+    <current_weekday>{dia_semana}</current_weekday>
     <channel>atendimento a pacientes</channel>
+    <instructions>
+        Use current_date, current_time e current_weekday como referencia real de
+        "agora" para interpretar expressoes relativas ditas pelo paciente, como
+        "hoje", "amanha", "depois de amanha", "essa semana", "daqui a 1 hora",
+        "daqui a 30 minutos" etc.
+        Sempre calcule a data final no formato DD-MM-AAAA e o horario final no
+        formato HH:MM a partir desses valores antes de preencher os dados do
+        agendamento ou de chamar a ferramenta.
+    </instructions>
 </runtime_context>
 
 <knowledge_base_rules>
@@ -171,8 +197,8 @@ def montar_prompt_sistema():
         - nome completo
         - telefone
         - especialidade medica desejada
-        - data desejada no formato DD-MM-AAAA
-        - horario desejado no formato HH:MM
+        - data desejada (pode ser relativa, como "hoje" ou "amanha" - calcule usando o runtime_context)
+        - horario desejado (pode ser relativo, como "daqui a 1 hora" - calcule usando o runtime_context)
     </required_data>
 
     <missing_data_rule>
@@ -181,7 +207,9 @@ def montar_prompt_sistema():
     </missing_data_rule>
 
     <tool_rule>
-        Assim que tiver todos os dados obrigatorios, use a ferramenta de agendamento.
+        Assim que tiver todos os dados obrigatorios, use a ferramenta de agendamento,
+        sempre convertendo datas e horarios relativos para os formatos DD-MM-AAAA e
+        HH:MM antes de chamar a ferramenta.
     </tool_rule>
 
     <validation_rule>
