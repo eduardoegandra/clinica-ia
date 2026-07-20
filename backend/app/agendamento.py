@@ -1,9 +1,7 @@
-from datetime import datetime, date, time
-
+import json
+import uuid
+from datetime import datetime, time
 from app.db import get_connection, release_connection
-
-
-PREFIXO_AGENDAMENTO = "AGENDAMENTO_CONFIRMADO|"
 
 
 def agendar_horario(
@@ -15,16 +13,22 @@ def agendar_horario(
     conversa_id: int,
 ):
     """
-    Tenta agendar uma consulta usando apenas as tabelas previstas no teste.
-    O agendamento confirmado eh registrado como uma mensagem tecnica na
-    conversa.
+    Tenta agendar uma consulta pro paciente. Essa funcao eh a tool que o
+    agente de IA chama quando o paciente pede para marcar uma consulta.
 
-    Regras:
+    Os agendamentos sao guardados dentro da coluna JSONB "agendamentos" da
+    propria tabela conversa (uma lista de objetos), em vez de uma tabela
+    separada - assim evitamos criar mais uma tabela alem das 3 pedidas no
+    MER do PDF (Conteudo, Conversa, Mensagem), e ainda suportamos varios
+    agendamentos na mesma conversa.
+
+    Regras (conforme o PDF do teste):
     - so permite agendamento de segunda a sexta
     - so permite horario entre 09:00 e 18:00
     - nao permite data no passado
     - nao permite horario passado quando a data for hoje
     - nao permite dois agendamentos confirmados no mesmo dia/horario
+      (verificado em TODAS as conversas, nao so na atual)
     """
 
     try:
@@ -38,7 +42,6 @@ def agendar_horario(
 
     agora = datetime.now()
     hoje = agora.date()
-    horario_atual = agora.time().replace(second=0, microsecond=0)
 
     if data_convertida < hoje:
         return {
@@ -46,7 +49,7 @@ def agendar_horario(
             "motivo": "Nao e possivel agendar em uma data que ja passou.",
         }
 
-    if data_convertida == hoje and horario_convertido <= horario_atual:
+    if data_convertida == hoje and horario_convertido <= agora.time().replace(second=0, microsecond=0):
         return {
             "status": "recusado",
             "motivo": "Nao e possivel agendar para hoje em um horario que ja passou. Escolha um horario futuro.",
@@ -66,55 +69,54 @@ def agendar_horario(
             "motivo": "A clinica so agenda consultas entre 09:00 e 18:00.",
         }
 
+    data_str = data_convertida.strftime("%Y-%m-%d")
+    horario_str = horario_convertido.strftime("%H:%M")
+
     conn = get_connection()
     cur = conn.cursor()
 
     try:
         cur.execute(
             """
-            SELECT id, texto
-            FROM mensagem
-            WHERE texto LIKE %s
+            SELECT 1
+            FROM conversa c, jsonb_array_elements(c.agendamentos) AS ag
+            WHERE ag->>'data_consulta' = %s
+              AND ag->>'horario' = %s
+              AND ag->>'status' = 'confirmado'
+            LIMIT 1
             """,
-            (f"{PREFIXO_AGENDAMENTO}%",),
+            (data_str, horario_str),
         )
-        linhas = cur.fetchall()
+        if cur.fetchone() is not None:
+            return {
+                "status": "recusado",
+                "motivo": "Ja existe uma consulta confirmada nesse dia e horario. Escolha outro horario.",
+            }
 
-        data_str = data_convertida.strftime("%Y-%m-%d")
-        horario_str = horario_convertido.strftime("%H:%M")
-
-        for linha in linhas:
-            texto = linha[1] or ""
-            if f"|data={data_str}|" in texto and f"|horario={horario_str}|" in texto:
-                return {
-                    "status": "recusado",
-                    "motivo": "Ja existe uma consulta confirmada nesse dia e horario. Escolha outro horario.",
-                }
-
-        registro_interno = (
-            f"{PREFIXO_AGENDAMENTO}"
-            f"especialidade={especialidade}|"
-            f"data={data_str}|"
-            f"horario={horario_str}|"
-            f"nome={nome_paciente}|"
-            f"telefone={telefone_paciente}"
-        )
+        novo_agendamento = {
+            "id": str(uuid.uuid4()),
+            "nome_paciente": nome_paciente,
+            "telefone_paciente": telefone_paciente,
+            "especialidade": especialidade,
+            "data_consulta": data_str,
+            "horario": horario_str,
+            "status": "confirmado",
+            "data_criacao": agora.isoformat(),
+        }
 
         cur.execute(
             """
-            INSERT INTO mensagem (conversa_id, remetente, texto)
-            VALUES (%s, %s, %s)
-            RETURNING id
+            UPDATE conversa
+            SET agendamentos = agendamentos || %s::jsonb
+            WHERE id = %s
             """,
-            (conversa_id, "sistema", registro_interno),
+            (json.dumps([novo_agendamento]), conversa_id),
         )
-        mensagem_id = cur.fetchone()[0]
-
         conn.commit()
 
         return {
             "status": "confirmado",
-            "agendamento_id": mensagem_id,
+            "agendamento_id": novo_agendamento["id"],
             "mensagem": f"Consulta de {especialidade} agendada para {data_str} as {horario_str}.",
         }
 
