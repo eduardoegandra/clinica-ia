@@ -7,6 +7,7 @@ function Conteudos() {
   const [editandoId, setEditandoId] = useState(null)
   const [form, setForm] = useState({ titulo: '', descricao: '', texto: '' })
   const [salvando, setSalvando] = useState(false)
+  const [modalAberto, setModalAberto] = useState(false)
 
   async function carregarConteudos() {
     setCarregando(true)
@@ -21,11 +22,6 @@ function Conteudos() {
   }
 
   useEffect(() => {
-    // agenda a chamada em vez de rodar direto - isso evita a chamada
-    // duplicada que o React.StrictMode causa em desenvolvimento (ele monta,
-    // desmonta e monta o componente de novo de forma sincrona; o cleanup
-    // abaixo cancela a chamada agendada na primeira montagem, sobrando so
-    // uma chamada real, da segunda montagem)
     let ativo = true
     const timer = setTimeout(() => {
       if (ativo) carregarConteudos()
@@ -36,16 +32,24 @@ function Conteudos() {
     }
   }, [])
 
-  function iniciarEdicao(conteudo) {
+  function abrirModalNovo() {
+    setEditandoId(null)
+    setForm({ titulo: '', descricao: '', texto: '' })
+    setModalAberto(true)
+  }
+
+  function abrirModalEdicao(conteudo) {
     setEditandoId(conteudo.id)
     setForm({
       titulo: conteudo.titulo,
       descricao: conteudo.descricao || '',
       texto: conteudo.texto,
     })
+    setModalAberto(true)
   }
 
-  function cancelarEdicao() {
+  function fecharModal() {
+    setModalAberto(false)
     setEditandoId(null)
     setForm({ titulo: '', descricao: '', texto: '' })
   }
@@ -63,7 +67,7 @@ function Conteudos() {
       } else {
         await api.post('/conteudo/', form)
       }
-      cancelarEdicao()
+      fecharModal()
       await carregarConteudos()
     } catch (erro) {
       alert('Não foi possível salvar. Tente novamente.')
@@ -88,59 +92,15 @@ function Conteudos() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold text-slate-800 mb-6">
-        Base de Conhecimento
-      </h1>
-
-      <div className="bg-white border border-slate-200 rounded-xl p-5 mb-8">
-        <h2 className="font-semibold text-slate-700 mb-4">
-          {editandoId ? 'Editar conteúdo' : 'Novo conteúdo'}
-        </h2>
-
-        <div className="space-y-3">
-          <input
-            type="text"
-            placeholder="Título"
-            value={form.titulo}
-            onChange={(e) => setForm({ ...form, titulo: e.target.value })}
-            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          <input
-            type="text"
-            placeholder="Descrição (opcional)"
-            value={form.descricao}
-            onChange={(e) => setForm({ ...form, descricao: e.target.value })}
-            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          <textarea
-            placeholder="Texto"
-            rows={4}
-            value={form.texto}
-            onChange={(e) => setForm({ ...form, texto: e.target.value })}
-            className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
-
-        <div className="flex gap-3 mt-4">
-          <button
-            onClick={salvar}
-            disabled={salvando}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40 transition-colors"
-          >
-            {editandoId ? 'Salvar alteração' : 'Cadastrar'}
-          </button>
-          {editandoId && (
-            <button
-              onClick={cancelarEdicao}
-              className="bg-slate-100 text-slate-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-200 transition-colors"
-            >
-              Cancelar
-            </button>
-          )}
-        </div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold text-slate-800">Base de Conhecimento</h1>
+        <button
+          onClick={abrirModalNovo}
+          className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+        >
+          + Novo conteúdo
+        </button>
       </div>
-
-      <h2 className="font-semibold text-slate-700 mb-3">Conteúdos cadastrados</h2>
 
       {carregando && <p className="text-slate-400 text-sm">Carregando...</p>}
 
@@ -163,7 +123,7 @@ function Conteudos() {
             </div>
             <div className="flex gap-2 shrink-0 ml-4">
               <button
-                onClick={() => iniciarEdicao(conteudo)}
+                onClick={() => abrirModalEdicao(conteudo)}
                 className="text-blue-600 text-sm font-medium hover:underline"
               >
                 Editar
@@ -178,6 +138,64 @@ function Conteudos() {
           </div>
         ))}
       </div>
+
+      {/* modal de cadastro/edicao */}
+      {modalAberto && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
+          onClick={fecharModal}
+        >
+          <div
+            className="bg-white rounded-xl p-6 w-full max-w-lg shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-semibold text-slate-700 mb-4 text-lg">
+              {editandoId ? 'Editar conteúdo' : 'Novo conteúdo'}
+            </h2>
+
+            <div className="space-y-3">
+              <input
+                type="text"
+                placeholder="Título"
+                value={form.titulo}
+                onChange={(e) => setForm({ ...form, titulo: e.target.value })}
+                autoFocus
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <input
+                type="text"
+                placeholder="Descrição (opcional)"
+                value={form.descricao}
+                onChange={(e) => setForm({ ...form, descricao: e.target.value })}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <textarea
+                placeholder="Texto"
+                rows={4}
+                value={form.texto}
+                onChange={(e) => setForm({ ...form, texto: e.target.value })}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="flex gap-3 mt-5">
+              <button
+                onClick={salvar}
+                disabled={salvando}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40 transition-colors"
+              >
+                {editandoId ? 'Salvar alteração' : 'Cadastrar'}
+              </button>
+              <button
+                onClick={fecharModal}
+                className="bg-slate-100 text-slate-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-200 transition-colors"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
