@@ -1,4 +1,4 @@
-from app.db import get_connection
+from app.db import get_connection, release_connection
 
 
 def buscar_base_conhecimento():
@@ -16,7 +16,7 @@ def buscar_base_conhecimento():
     cur.execute("SELECT titulo, texto FROM conteudo ORDER BY id")
     linhas = cur.fetchall()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     if not linhas:
         return "Nenhuma informacao cadastrada sobre a clinica ainda."

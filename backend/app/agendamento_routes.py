@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.db import get_connection
+from app.db import get_connection, release_connection
 
 router = APIRouter(prefix="/agendamento", tags=["Agendamento"])
 
@@ -20,7 +20,7 @@ def listar_agendamentos():
     )
     linhas = cur.fetchall()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     resultado = []
     for linha in linhas:

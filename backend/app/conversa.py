@@ -1,12 +1,9 @@
 from fastapi import APIRouter, HTTPException
-from app.db import get_connection
+from app.db import get_connection, release_connection
 
 router = APIRouter(prefix="/conversa", tags=["Conversa"])
 
 
-# Cadastro
-# a conversa nao recebe nenhum dado do usuario no corpo, so cria um registro
-# novo com a data_criacao preenchida automaticamente pelo banco (DEFAULT NOW())
 @router.post("/")
 def criar_conversa():
     conn = get_connection()
@@ -20,7 +17,7 @@ def criar_conversa():
     nova = cur.fetchone()
     conn.commit()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     return {
         "id": nova[0],
@@ -28,7 +25,6 @@ def criar_conversa():
     }
 
 
-# Listagem
 @router.get("/")
 def listar_conversas():
     conn = get_connection()
@@ -36,7 +32,7 @@ def listar_conversas():
     cur.execute("SELECT id, data_criacao FROM conversa ORDER BY id")
     linhas = cur.fetchall()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     resultado = []
     for linha in linhas:
@@ -49,7 +45,6 @@ def listar_conversas():
     return resultado
 
 
-# Exclusao
 @router.delete("/{conversa_id}")
 def excluir_conversa(conversa_id: int):
     conn = get_connection()
@@ -58,14 +53,12 @@ def excluir_conversa(conversa_id: int):
     cur.execute("SELECT id FROM conversa WHERE id = %s", (conversa_id,))
     if cur.fetchone() is None:
         cur.close()
-        conn.close()
+        release_connection(conn)
         raise HTTPException(status_code=404, detail="Conversa nao encontrada")
 
-    # o ON DELETE CASCADE que colocamos no tabelas.sql cuida de apagar
-    # as mensagens e agendamentos vinculados a essa conversa automaticamente
     cur.execute("DELETE FROM conversa WHERE id = %s", (conversa_id,))
     conn.commit()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     return {"mensagem": "Conversa excluida com sucesso"}

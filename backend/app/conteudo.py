@@ -1,26 +1,23 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional
-from app.db import get_connection
+from app.db import get_connection, release_connection
 
 router = APIRouter(prefix="/conteudo", tags=["Conteudo"])
 
 
-# modelo usado quando o front manda dados pra criar um conteudo novo
 class ConteudoCreate(BaseModel):
     titulo: str
     descricao: Optional[str] = None
     texto: str
 
 
-# modelo usado na alteracao, mesmos campos do create
 class ConteudoUpdate(BaseModel):
     titulo: str
     descricao: Optional[str] = None
     texto: str
 
 
-# Cadastro
 @router.post("/")
 def criar_conteudo(dados: ConteudoCreate):
     conn = get_connection()
@@ -36,7 +33,7 @@ def criar_conteudo(dados: ConteudoCreate):
     novo = cur.fetchone()
     conn.commit()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     return {
         "id": novo[0],
@@ -47,7 +44,6 @@ def criar_conteudo(dados: ConteudoCreate):
     }
 
 
-# Listagem
 @router.get("/")
 def listar_conteudos():
     conn = get_connection()
@@ -57,7 +53,7 @@ def listar_conteudos():
     )
     linhas = cur.fetchall()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     resultado = []
     for linha in linhas:
@@ -73,17 +69,15 @@ def listar_conteudos():
     return resultado
 
 
-# Alteracao
 @router.put("/{conteudo_id}")
 def alterar_conteudo(conteudo_id: int, dados: ConteudoUpdate):
     conn = get_connection()
     cur = conn.cursor()
 
-    # confere se o conteudo existe antes de tentar alterar
     cur.execute("SELECT id FROM conteudo WHERE id = %s", (conteudo_id,))
     if cur.fetchone() is None:
         cur.close()
-        conn.close()
+        release_connection(conn)
         raise HTTPException(status_code=404, detail="Conteudo nao encontrado")
 
     cur.execute(
@@ -98,7 +92,7 @@ def alterar_conteudo(conteudo_id: int, dados: ConteudoUpdate):
     atualizado = cur.fetchone()
     conn.commit()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     return {
         "id": atualizado[0],
@@ -109,7 +103,6 @@ def alterar_conteudo(conteudo_id: int, dados: ConteudoUpdate):
     }
 
 
-# Exclusao
 @router.delete("/{conteudo_id}")
 def excluir_conteudo(conteudo_id: int):
     conn = get_connection()
@@ -118,12 +111,12 @@ def excluir_conteudo(conteudo_id: int):
     cur.execute("SELECT id FROM conteudo WHERE id = %s", (conteudo_id,))
     if cur.fetchone() is None:
         cur.close()
-        conn.close()
+        release_connection(conn)
         raise HTTPException(status_code=404, detail="Conteudo nao encontrado")
 
     cur.execute("DELETE FROM conteudo WHERE id = %s", (conteudo_id,))
     conn.commit()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     return {"mensagem": "Conteudo excluido com sucesso"}

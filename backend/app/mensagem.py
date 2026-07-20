@@ -1,29 +1,25 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from app.db import get_connection
+from app.db import get_connection, release_connection
 
 router = APIRouter(prefix="/mensagem", tags=["Mensagem"])
 
 
-# modelo usado quando o front (ou o proprio agente) manda uma mensagem nova
 class MensagemCreate(BaseModel):
-    remetente: str  # "paciente" ou "agente"
+    remetente: str
     texto: str
     conversa_id: int
 
 
-# Cadastro
 @router.post("/")
 def criar_mensagem(dados: MensagemCreate):
     conn = get_connection()
     cur = conn.cursor()
 
-    # confere se a conversa existe antes de tentar salvar a mensagem,
-    # senao daria erro de violacao de FK la no banco
     cur.execute("SELECT id FROM conversa WHERE id = %s", (dados.conversa_id,))
     if cur.fetchone() is None:
         cur.close()
-        conn.close()
+        release_connection(conn)
         raise HTTPException(status_code=404, detail="Conversa nao encontrada")
 
     cur.execute(
@@ -37,7 +33,7 @@ def criar_mensagem(dados: MensagemCreate):
     nova = cur.fetchone()
     conn.commit()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     return {
         "id": nova[0],
@@ -48,9 +44,6 @@ def criar_mensagem(dados: MensagemCreate):
     }
 
 
-# Listagem
-# aceita um filtro opcional por conversa_id, assim da pra listar
-# so as mensagens de uma conversa especifica (util pro chat no front)
 @router.get("/")
 def listar_mensagens(conversa_id: int | None = None):
     conn = get_connection()
@@ -73,7 +66,7 @@ def listar_mensagens(conversa_id: int | None = None):
 
     linhas = cur.fetchall()
     cur.close()
-    conn.close()
+    release_connection(conn)
 
     resultado = []
     for linha in linhas:
