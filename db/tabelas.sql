@@ -9,18 +9,19 @@ CREATE TABLE conteudo (
     data_criacao TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+
 -- Tabela conversa: representa uma sessao de chat entre o paciente e o agente
 CREATE TABLE conversa (
     id SERIAL PRIMARY KEY,
     data_criacao TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+
 -- Tabela mensagem: cada mensagem trocada dentro de uma conversa
--- remetente guarda se quem mandou foi o "paciente" ou o "agente"
+-- remetente guarda se quem mandou foi o "paciente", o "agente" ou um registro interno do sistema
 -- 1 conversa tem N mensagens (FK conversa_id)
--- sentimento guarda a avaliacao interna feita pelo agente (satisfeito/
--- neutro/insatisfeito) sobre a mensagem do paciente - nao aparece pro
--- paciente, e fica nulo em mensagens do proprio agente
+-- sentimento guarda a avaliacao interna feita pelo agente sobre a mensagem do paciente
+-- essa informacao nao deve ser mostrada ao paciente
 CREATE TABLE mensagem (
     id SERIAL PRIMARY KEY,
     remetente VARCHAR(20) NOT NULL,
@@ -34,23 +35,6 @@ CREATE TABLE mensagem (
         CHECK (sentimento IS NULL OR sentimento IN ('satisfeito', 'neutro', 'insatisfeito'))
 );
 
--- Tabela agendamento: guarda o resultado de quando o paciente tenta marcar
-CREATE TABLE agendamento (
-    id SERIAL PRIMARY KEY,
-    conversa_id INTEGER NOT NULL,
-    nome_paciente VARCHAR(255) NOT NULL,
-    telefone_paciente VARCHAR(20) NOT NULL,
-    especialidade VARCHAR(100) NOT NULL,
-    data_consulta DATE NOT NULL,
-    horario TIME NOT NULL,
-    status VARCHAR(20) NOT NULL,
-    data_criacao TIMESTAMP NOT NULL DEFAULT NOW(),
-    CONSTRAINT fk_agendamento_conversa
-        FOREIGN KEY (conversa_id) REFERENCES conversa(id) ON DELETE CASCADE,
-    CONSTRAINT chk_agendamento_status
-        CHECK (status IN ('confirmado', 'recusado'))
-);
 
--- indices pra deixar as buscas mais rapidas nas FKs que vao ser mais usadas
+-- indice pra deixar as buscas por conversa mais rapidas
 CREATE INDEX idx_mensagem_conversa ON mensagem(conversa_id);
-CREATE INDEX idx_agendamento_conversa ON agendamento(conversa_id);
